@@ -117,11 +117,12 @@ export function registerFailure(
 
 /**
  * 历史最长道心：按圆满记录的本地日期重放一遍连续天数。
+ * 日期取结束时刻，与 advanceStreak 一致，否则跨午夜的闭关会让两处对不上。
  */
 export function computeLongestStreak(sessions: readonly Session[]): number {
   const days = new Set<string>();
   for (const s of sessions) {
-    if (s.status === 'completed') days.add(toLocalDateString(s.startedAt));
+    if (s.status === 'completed') days.add(toLocalDateString(s.endedAt ?? s.startedAt));
   }
   if (days.size === 0) return 0;
 

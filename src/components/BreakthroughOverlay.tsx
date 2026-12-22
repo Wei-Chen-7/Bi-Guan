@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
+import * as m from 'framer-motion/m';
 import { useEffect, useState } from 'react';
 
 import { playBell } from '../audio/synth';
@@ -56,7 +57,7 @@ export function BreakthroughOverlay({ stages, soundEnabled, onDone }: Props) {
   const sec = (ms: number) => ms / 1000;
 
   return (
-    <motion.div
+    <m.div
       className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-ink-bg px-6"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -67,7 +68,7 @@ export function BreakthroughOverlay({ stages, soundEnabled, onDone }: Props) {
       aria-label={`${UI.breakthroughLabel} ${stage.fullName}`}
     >
       <AnimatePresence mode="wait">
-        <motion.div
+        <m.div
           key={stage.index}
           className="relative grid place-items-center"
           initial={{ opacity: 0 }}
@@ -75,7 +76,7 @@ export function BreakthroughOverlay({ stages, soundEnabled, onDone }: Props) {
           exit={{ opacity: 0, transition: { duration: 0.25 } }}
         >
           {/* 1 + 2：光晕由小放大，随后炸开 */}
-          <motion.div
+          <m.div
             className="pointer-events-none absolute rounded-full"
             style={{
               width: grand ? 460 : 320,
@@ -98,7 +99,7 @@ export function BreakthroughOverlay({ stages, soundEnabled, onDone }: Props) {
 
           {/* 跨大境界额外来一道扩散的光环 */}
           {grand && (
-            <motion.div
+            <m.div
               className="pointer-events-none absolute rounded-full border"
               style={{ width: 200, height: 200, borderColor: color }}
               initial={{ scale: 0.1, opacity: 0 }}
@@ -109,17 +110,17 @@ export function BreakthroughOverlay({ stages, soundEnabled, onDone }: Props) {
 
           <div className="relative z-10 text-center">
             {/* 3：「突破 →」 */}
-            <motion.p
+            <m.p
               className="text-xs tracking-[0.55em] text-mist"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6, duration: 0.5 }}
             >
               {UI.breakthroughLabel}
-            </motion.p>
+            </m.p>
 
             {/* 境界名：从模糊到清晰 */}
-            <motion.h2
+            <m.h2
               className="mt-3 font-serif tracking-[0.2em]"
               style={{
                 // 光晕压在字后面而不是糊在字上，境界名必须一眼看清。
@@ -132,29 +133,29 @@ export function BreakthroughOverlay({ stages, soundEnabled, onDone }: Props) {
               transition={{ delay: 0.62, duration: 0.8, ease: 'easeOut' }}
             >
               {stage.fullName}
-            </motion.h2>
+            </m.h2>
 
             {/* 新称号 */}
-            <motion.p
+            <m.p
               className="mt-3 text-sm tracking-[0.35em] text-cloud/70"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 1.4, duration: 0.6 }}
             >
               {stage.title}
-            </motion.p>
+            </m.p>
 
             {/* 专属长文案 */}
-            <motion.p
+            <m.p
               className="mx-auto mt-7 max-w-xs font-serif text-[13px] leading-7 text-cloud/55"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: grand ? 1.75 : 1.5, duration: 0.7 }}
             >
               {stage.breakthroughText}
-            </motion.p>
+            </m.p>
           </div>
-        </motion.div>
+        </m.div>
       </AnimatePresence>
 
       {/* 多级连突时的进度点 */}
@@ -171,6 +172,6 @@ export function BreakthroughOverlay({ stages, soundEnabled, onDone }: Props) {
           ))}
         </div>
       )}
-    </motion.div>
+    </m.div>
   );
 }

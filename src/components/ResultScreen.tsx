@@ -157,7 +157,7 @@ function CompletedDetail({
 /** 渡劫失败 / 主动散功：显示坚持了多久、本可得多少。 */
 function FailedDetail({ result }: { result: SettlementResult }) {
   const user = useStore((s) => s.user);
-  const { session } = result;
+  const { session, demonTriggered } = result;
   const { minutes, seconds } = splitMinutesSeconds(
     session.actualMinutes * 60_000
   );
@@ -167,7 +167,8 @@ function FailedDetail({ result }: { result: SettlementResult }) {
     actualMinutes: session.plannedMinutes,
     plannedMinutes: session.plannedMinutes,
     streakDays: effectiveStreak(user, toLocalDateString(session.endedAt)),
-    demonMarkUntil: user.demonMarkUntil,
+    // 这次失败才招来的心魔，不该倒算进本次的「本可得」。
+    demonMarkUntil: demonTriggered ? null : user.demonMarkUntil,
     now: session.endedAt,
   });
 

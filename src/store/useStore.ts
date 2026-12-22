@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist, type PersistStorage } from 'zustand/middleware';
 
 import {
   DEFAULT_USER_STATE,
@@ -65,6 +65,8 @@ export interface StoreState {
   /** 计时走满时由 useTimer 调用。 */
   complete: () => void;
   dismissResult: () => void;
+  /** 突破动画播完后调用，保证每次结算只播一次。 */
+  finishBreakthroughs: () => void;
 
   // 中断判定
   handleHidden: () => void;
@@ -84,12 +86,25 @@ export interface StoreState {
   resetAll: () => void;
 }
 
-/** 把 StorageAdapter 接到 zustand persist 上，所有读写都经过抽象层。 */
-const persistStorage = createJSONStorage(() => ({
-  getItem: (key: string) => storage.read(key),
-  setItem: (key: string, value: string) => storage.write(key, value),
-  removeItem: (key: string) => storage.remove(key),
-}));
+type PersistedState = Pick<StoreState, 'user'>;
+
+let lastSavedUser: UserState | null = null;
+
+/**
+ * 把 StorageAdapter 接到 zustand persist 上，所有读写都经过抽象层。
+ *
+ * persist 在每次 set 后都会写盘，哪怕只是拖了一下时长滑杆。user 里带着全部修行
+ * 录，整份序列化并不便宜，所以 user 没变（引用相同）就不重写。
+ */
+const persistStorage: PersistStorage<PersistedState> = {
+  getItem: (key) => readJSON(storage, key),
+  setItem: (key, value) => {
+    if (value.state.user === lastSavedUser) return;
+    lastSavedUser = value.state.user;
+    writeJSON(storage, key, value);
+  },
+  removeItem: (key) => storage.remove(key),
+};
 
 /** 活跃会话独立存一个 key，便于崩溃恢复（PRD 要求 B）。 */
 function persistActive(session: ActiveSession | null): void {
@@ -167,6 +182,27 @@ export const useStore = create<StoreState>()(
           phase: 'result',
           lastResult: result,
         });
+      }
+
+      /**
+       * 对「离开页面」作出裁决。判失败则当场结算并返回 false；
+       * 否则清掉 hiddenAt、记上心神游离，返回 true。
+       */
+      function resolveAway(session: ActiveSession): boolean {
+        const { graceSeconds, lenientMode } = get().user.settings;
+        const verdict = judgeReturn(
+          session,
+          { graceSeconds, lenientMode },
+          Date.now()
+        );
+
+        if (verdict.kind === 'fail') {
+          // 结束时刻定在离开页面的那一刻：离开之后的时间不算专注。
+          endSession('failed', session.hiddenAt ?? Date.now());
+          return false;
+        }
+        updateActive(applyVerdict(session, verdict));
+        return true;
       }
 
       function updateActive(next: ActiveSession): void {
@@ -293,10 +329,21 @@ export const useStore = create<StoreState>()(
           const { activeSession, phase } = get();
           if (!activeSession || phase !== 'running') return;
           if (!isFinished(activeSession, Date.now())) return;
+          // 后台标签页的定时器仍会走，走满时人可能早已离开超过宽限期。
+          if (activeSession.hiddenAt !== null && !resolveAway(activeSession)) {
+            return;
+          }
           endSession('completed');
         },
 
         dismissResult: () => set({ phase: 'idle', lastResult: null }),
+
+        finishBreakthroughs: () =>
+          set((s) =>
+            s.lastResult
+              ? { lastResult: { ...s.lastResult, breakthroughs: [] } }
+              : s
+          ),
 
         handleHidden: () => {
           const { activeSession, phase } = get();
@@ -305,27 +352,9 @@ export const useStore = create<StoreState>()(
         },
 
         handleVisible: () => {
-          const { activeSession, phase, user } = get();
+          const { activeSession, phase } = get();
           if (!activeSession || phase !== 'running') return;
-
-          const verdict = judgeReturn(
-            activeSession,
-            {
-              graceSeconds: user.settings.graceSeconds,
-              lenientMode: user.settings.lenientMode,
-            },
-            Date.now()
-          );
-
-          if (verdict.kind === 'fail') {
-            // 结束时刻定在离开页面的那一刻：离开之后的时间不算专注。
-            const leftAt = activeSession.hiddenAt ?? Date.now();
-            set({ activeSession: { ...activeSession, hiddenAt: null } });
-            endSession('failed', leftAt);
-            return;
-          }
-
-          updateActive(applyVerdict(activeSession, verdict));
+          resolveAway(activeSession);
         },
 
         updateSettings: (patch) =>
@@ -480,3 +509,25 @@ export const useStore = create<StoreState>()(
 // localStorage 是同步的，persist 在 create 返回时已完成 rehydrate，
 // 此处立刻恢复活跃会话，保证首帧就是正确的界面，不会闪一下首页。
 useStore.getState().bootstrap();
+
+/**
+ * 多个标签页同时开着时保持一致。
+ *
+ * 每个标签页各有一份内存状态，写盘又是整份覆盖。若不跟进别处的写入，这边随手
+ * 改个设置就会用旧数据盖掉另一个标签页刚记下的闭关。
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.newValue === null) {
+      // 同一次闭关已在别的标签页结算，这边不能再结算一遍。
+      if (
+        event.key === STORAGE_KEY_ACTIVE &&
+        useStore.getState().phase === 'running'
+      ) {
+        useStore.setState({ activeSession: null, phase: 'idle' });
+      }
+    } else if (event.key === STORAGE_KEY_STATE) {
+      void useStore.persist.rehydrate();
+    }
+  });
+}

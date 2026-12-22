@@ -34,12 +34,14 @@ export function TimerScreen() {
   useWakeLock(user.settings.keepAwake && session !== null);
 
   // 环境音只在闭关期间响。
+  // 依赖「是否在闭关」而非 session 本身，免得每次暂停或切页都把声音掐断重来。
   const ambient = user.settings.ambientSound;
+  const inSession = session !== null;
   useEffect(() => {
-    if (!session) return;
+    if (!inSession) return;
     playAmbient(ambient);
     return () => stopAmbient();
-  }, [ambient, session]);
+  }, [ambient, inSession]);
 
   if (!session) return null;
 

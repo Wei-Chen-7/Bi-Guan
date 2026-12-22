@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { STATUS_LABEL, UI } from '../constants/copy';
 import { SESSION_PAGE_SIZE } from '../constants/defaults';
 import type { Session } from '../types';
-import { toLocalDateString } from '../utils/date';
+import { shiftDate, toLocalDateString } from '../utils/date';
 import { formatDateLabel, formatMinutes, formatTime } from '../utils/format';
 
 interface Props {
@@ -64,7 +64,7 @@ export function SessionList({ sessions, color }: Props) {
   const groups = useMemo(() => groupByDate(visible), [visible]);
 
   const today = toLocalDateString();
-  const yesterday = toLocalDateString(Date.now() - 86_400_000);
+  const yesterday = shiftDate(today, -1);
 
   const dateLabel = (date: string) => {
     if (date === today) return UI.todayLabel;

@@ -316,6 +316,24 @@ describe('中断判定', () => {
   });
 });
 
+describe('计时走满与离开判定的先后', () => {
+  const rule = { graceSeconds: 15, lenientMode: false };
+  const end = NOW + 25 * 60_000;
+
+  it('走满前早已离开超过宽限期：判渡劫失败', () => {
+    const s = markHidden(makeSession(), NOW + 60_000);
+    expect(judgeReturn(s, rule, end).kind).toBe('fail');
+  });
+
+  it('只剩 5 秒时离开、很久后才回来：离开时长只算到走满为止', () => {
+    const s = markHidden(makeSession(), end - 5_000);
+    expect(judgeReturn(s, rule, end + 3_600_000)).toEqual({
+      kind: 'distraction',
+      awayMs: 5_000,
+    });
+  });
+});
+
 describe('道心与心魔', () => {
   it('昨天完成过则 +1，今天再完成不变，隔天以上重置为 1', () => {
     expect(
@@ -382,6 +400,16 @@ describe('道心与心魔', () => {
       { status: 'completed', startedAt: day(7) },
     ] as never;
     expect(computeLongestStreak(sessions)).toBe(3);
+  });
+
+  it('跨午夜的闭关按结束日计入最长道心，与连续天数口径一致', () => {
+    const at = (d: number, h: number, m: number) =>
+      new Date(2026, 2, d, h, m).getTime();
+    const sessions = [
+      { status: 'completed', startedAt: at(9, 23, 50), endedAt: at(10, 0, 15) },
+      { status: 'completed', startedAt: at(11, 9, 0), endedAt: at(11, 9, 25) },
+    ] as never;
+    expect(computeLongestStreak(sessions)).toBe(2);
   });
 });
 

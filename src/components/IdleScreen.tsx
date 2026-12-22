@@ -8,6 +8,7 @@ import {
 import { realmColor } from '../constants/theme';
 import { isDemonActive, realmProgress, streakBonus } from '../engine/cultivation';
 import { effectiveStreak } from '../engine/streak';
+import { useNow } from '../hooks/useNow';
 import { useStore } from '../store/useStore';
 import { formatPercent, formatRoughDuration } from '../utils/format';
 import { toLocalDateString } from '../utils/date';
@@ -26,7 +27,7 @@ export function IdleScreen() {
 
   const [customOpen, setCustomOpen] = useState(false);
 
-  const now = Date.now();
+  const now = useNow();
   const { current } = realmProgress(user.totalE);
   const color = realmColor(current?.realm ?? null);
 

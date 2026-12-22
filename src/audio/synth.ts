@@ -141,8 +141,10 @@ export function playThud(): void {
  * 环境音：白噪音 + 滤波整形，循环播放。
  * ------------------------------------------------------------------ */
 
-let ambientNodes: { source: AudioBufferSourceNode; gain: GainNode } | null =
-  null;
+let ambientNodes: {
+  sources: AudioScheduledSourceNode[];
+  gain: GainNode;
+} | null = null;
 let ambientKind: AmbientSound = 'none';
 let noiseBuffer: AudioBuffer | null = null;
 
@@ -165,13 +167,13 @@ export function stopAmbient(): void {
     ambientKind = 'none';
     return;
   }
-  const { source, gain } = ambientNodes;
+  const { sources, gain } = ambientNodes;
   const now = ctx.currentTime;
   try {
     gain.gain.cancelScheduledValues(now);
     gain.gain.setValueAtTime(gain.gain.value, now);
     gain.gain.linearRampToValueAtTime(0, now + 0.6);
-    source.stop(now + 0.7);
+    for (const node of sources) node.stop(now + 0.7);
   } catch {
     // 已经停了就算了。
   }
@@ -231,6 +233,8 @@ export function playAmbient(kind: AmbientSound): void {
   gain.connect(audio.destination);
   source.start(now);
 
+  const sources: AudioScheduledSourceNode[] = [source];
+
   // 风声加一个极慢的音量起伏，避免死板。
   if (kind === 'wind') {
     const lfo = audio.createOscillator();
@@ -240,8 +244,9 @@ export function playAmbient(kind: AmbientSound): void {
     lfo.connect(lfoGain);
     lfoGain.connect(gain.gain);
     lfo.start(now);
+    sources.push(lfo);
   }
 
-  ambientNodes = { source, gain };
+  ambientNodes = { sources, gain };
   ambientKind = kind;
 }

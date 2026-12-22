@@ -1,5 +1,4 @@
-import { AnimatePresence } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { AnimatePresence, LazyMotion, domAnimation } from 'framer-motion';
 
 import { BreakthroughOverlay } from '../components/BreakthroughOverlay';
 import { IdleScreen } from '../components/IdleScreen';
@@ -7,9 +6,7 @@ import { ResultScreen } from '../components/ResultScreen';
 import { TimerScreen } from '../components/TimerScreen';
 import { realmColor } from '../constants/theme';
 import { realmProgress } from '../engine/cultivation';
-import { useVisibility } from '../hooks/useVisibility';
 import { useStore } from '../store/useStore';
-import type { Stage } from '../types';
 
 /**
  * 闭关页（首页）。
@@ -20,26 +17,15 @@ export function Focus() {
   const lastResult = useStore((s) => s.lastResult);
   const totalE = useStore((s) => s.user.totalE);
   const soundEnabled = useStore((s) => s.user.settings.soundEnabled);
-
-  const [pending, setPending] = useState<readonly Stage[]>([]);
-  const [playedFor, setPlayedFor] = useState<string | null>(null);
-
-  useVisibility();
-
-  // 有突破就先播动画，播完再露出结算页。每次结算只播一次。
-  useEffect(() => {
-    if (phase !== 'result' || !lastResult) return;
-    if (playedFor === lastResult.session.id) return;
-
-    setPlayedFor(lastResult.session.id);
-    setPending(
-      lastResult.breakthroughs.length > 0 ? lastResult.breakthroughs : []
-    );
-  }, [phase, lastResult, playedFor]);
+  const finishBreakthroughs = useStore((s) => s.finishBreakthroughs);
 
   const { current } = realmProgress(totalE);
   const color = realmColor(current?.realm ?? null);
-  const showingBreakthrough = pending.length > 0;
+  // 有突破就先播动画，播完再露出结算页。直接由状态推导，不走 effect，
+  // 免得结算页抢先挂载一帧、把出关的磬声提前敲响。
+  const breakthroughs =
+    phase === 'result' ? (lastResult?.breakthroughs ?? []) : [];
+  const showingBreakthrough = breakthroughs.length > 0;
 
   return (
     <div
@@ -54,15 +40,18 @@ export function Focus() {
         <ResultScreen result={lastResult} />
       )}
 
-      <AnimatePresence>
-        {showingBreakthrough && (
-          <BreakthroughOverlay
-            stages={pending}
-            soundEnabled={soundEnabled}
-            onDone={() => setPending([])}
-          />
-        )}
-      </AnimatePresence>
+      {/* 只用到基础动画，不必打包拖拽与布局动画那部分代码 */}
+      <LazyMotion features={domAnimation} strict>
+        <AnimatePresence>
+          {showingBreakthrough && (
+            <BreakthroughOverlay
+              stages={breakthroughs}
+              soundEnabled={soundEnabled}
+              onDone={finishBreakthroughs}
+            />
+          )}
+        </AnimatePresence>
+      </LazyMotion>
     </div>
   );
 }

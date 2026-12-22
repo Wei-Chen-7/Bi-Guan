@@ -1,5 +1,5 @@
 import { Check, Trash2, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { playAmbient, stopAmbient, unlockAudio } from '../audio/synth';
 import { AMBIENT_LABEL, UI } from '../constants/copy';
@@ -16,6 +16,7 @@ import { realmColor } from '../constants/theme';
 import { realmProgress } from '../engine/cultivation';
 import { useStore } from '../store/useStore';
 import type { AmbientSound } from '../types';
+import { toLocalDateString } from '../utils/date';
 
 const AMBIENTS: readonly AmbientSound[] = ['none', 'rain', 'wind', 'stream'];
 
@@ -43,6 +44,32 @@ export function Settings() {
   const [newGongfa, setNewGongfa] = useState('');
   const [newPreset, setNewPreset] = useState('');
 
+  // 试听的定时停止。换一种音要重新计时，离开设置页则立刻停，
+  // 否则迟到的 stopAmbient 会掐掉刚开始的闭关环境音。
+  const previewTimer = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      if (previewTimer.current === undefined) return;
+      window.clearTimeout(previewTimer.current);
+      stopAmbient();
+    },
+    []
+  );
+
+  const previewAmbient = (kind: AmbientSound) => {
+    window.clearTimeout(previewTimer.current);
+    previewTimer.current = undefined;
+    if (kind === 'none') {
+      stopAmbient();
+      return;
+    }
+    playAmbient(kind);
+    previewTimer.current = window.setTimeout(() => {
+      previewTimer.current = undefined;
+      stopAmbient();
+    }, 2400);
+  };
+
   const flash = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(null), 2600);
@@ -55,7 +82,7 @@ export function Settings() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `biguan-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `biguan-${toLocalDateString()}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -230,12 +257,7 @@ export function Settings() {
                     unlockAudio();
                     updateSettings({ ambientSound: kind });
                     // 试听一下，两秒后停。
-                    if (kind === 'none') {
-                      stopAmbient();
-                    } else {
-                      playAmbient(kind);
-                      window.setTimeout(stopAmbient, 2400);
-                    }
+                    previewAmbient(kind);
                   }}
                   className={`chip ${active ? '' : 'chip-off'}`}
                   style={

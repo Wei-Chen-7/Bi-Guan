@@ -6,6 +6,7 @@ import { unlockAudio } from './audio/synth';
 import { UI } from './constants/copy';
 import { realmColor } from './constants/theme';
 import { realmProgress } from './engine/cultivation';
+import { useVisibility } from './hooks/useVisibility';
 import { Focus } from './pages/Focus';
 import { Records } from './pages/Records';
 import { Settings } from './pages/Settings';
@@ -23,6 +24,9 @@ export default function App() {
   const { current } = realmProgress(totalE);
   const color = realmColor(current?.realm ?? null);
   const location = useLocation();
+
+  // 挂在最外层：闭关途中用浏览器后退到别的页，离开判定也不能停。
+  useVisibility();
 
   // 闭关计时中全屏沉浸，隐藏所有导航。
   const immersive = phase === 'running' && location.pathname === '/';

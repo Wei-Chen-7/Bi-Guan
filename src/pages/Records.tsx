@@ -9,6 +9,7 @@ import { CHART_DAYS } from '../constants/defaults';
 import { PALETTE, realmColor } from '../constants/theme';
 import { realmProgress } from '../engine/cultivation';
 import { computeLongestStreak, effectiveStreak } from '../engine/streak';
+import { useNow } from '../hooks/useNow';
 import { useStore } from '../store/useStore';
 import { recentDates, toLocalDateString } from '../utils/date';
 import { formatE, formatMinutes, minutesToHours } from '../utils/format';
@@ -20,7 +21,7 @@ export function Records() {
 
   const { current } = realmProgress(user.totalE);
   const color = realmColor(current?.realm ?? null);
-  const today = toLocalDateString();
+  const today = toLocalDateString(useNow());
 
   const stats = useMemo(() => {
     let totalMinutes = 0;

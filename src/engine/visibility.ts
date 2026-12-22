@@ -6,6 +6,7 @@
  */
 
 import type { ActiveSession } from '../types';
+import { effectiveEndAt } from './timer';
 
 export type VisibilityVerdict =
   /** 什么都不做（暂停中离开，或离开时长为负等异常情形）。 */
@@ -35,8 +36,10 @@ export function markHidden(
 }
 
 /**
- * 页面转回前台时的判定。返回裁决，不修改会话。
+ * 离开页面的判定：转回前台时、或在后台计时走满时调用。返回裁决，不修改会话。
  * 暂停期间切走页面一律不判失败。
+ *
+ * 离开时长最多算到计划走满的那一刻：走满之后闭关已经结束，再晚回来也不该罚。
  */
 export function judgeReturn(
   session: ActiveSession,
@@ -45,7 +48,7 @@ export function judgeReturn(
 ): VisibilityVerdict {
   if (session.hiddenAt === null) return { kind: 'ignore' };
 
-  const awayMs = now - session.hiddenAt;
+  const awayMs = effectiveEndAt(session, now) - session.hiddenAt;
   if (awayMs < 0) return { kind: 'ignore' };
 
   // 暂停调息期间离开页面不作数。

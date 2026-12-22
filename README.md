@@ -12,6 +12,7 @@ npm run dev      # 开发
 npm run build    # 构建（先跑 tsc 严格模式检查）
 npm run preview  # 预览产物
 npm run test     # 引擎层单元测试
+npm run typecheck # 只做类型检查
 ```
 
 ## 名词对照
@@ -47,7 +48,8 @@ Web Audio 实时合成，宣纸噪点与图标由内联 SVG 生成。
 的时刻。
 
 **中断判定走 Page Visibility API，带宽限期。** 离开超过宽限期（默认 15 秒）判
-渡劫失败，宽限期内只累加 `distractionCount`。暂停调息期间切走不判失败。开启
+渡劫失败，宽限期内只累加 `distractionCount`。人在后台、计时先走满时同样按此判
+定，离开时长最多算到走满的那一刻。暂停调息期间切走不判失败。开启
 宽松模式后永不判失败。`pagehide` / `pageshow` 只在 `persisted` 为真时才当作切
 走，否则一次普通刷新就会被误记成心神游离。
 
@@ -78,14 +80,14 @@ src/
   engine/      修为计算、计时、中断判定、道心与心魔
   components/  界面组件
   pages/       闭关 / 修行录 / 设置
-  hooks/       useTimer / useVisibility / useWakeLock
+  hooks/       useTimer / useVisibility / useWakeLock / useNow
   audio/       Web Audio 合成
   utils/       本地时区日期、格式化
 ```
 
 `engine/` 下全部是纯函数：不 import React、不读写 localStorage、不自取
 `Date.now()`（时刻一律由调用方传入），可脱离 UI 单独测试。修为计算与境界判定
-的正确性是这个产品的命根子，`src/engine/engine.test.ts` 覆盖了 41 个用例。
+的正确性是这个产品的命根子，`src/engine/engine.test.ts` 覆盖了 44 个用例。
 
 ## 数据
 
